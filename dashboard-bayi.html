@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Bayi</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4a90e2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Yohanes">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="chart.min.js"></script>
+<style>
+:root{
+  --bg:#f4f6fa; --card:#fff; --text:#222; --muted:#666;
+  --primary:#4a90e2; --success:#2ecc71; --warn:#f39c12; --danger:#e74c3c;
+  --border:#e0e4ec;
+}
+body.dark{
+  --bg:#1a1d24; --card:#252932; --text:#eee; --muted:#aaa;
+  --border:#3a3f4b;
+}
+*{box-sizing:border-box}
+body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:var(--bg);color:var(--text);transition:.2s}
+header{background:linear-gradient(135deg,#4a90e2,#7ab8f5);color:#fff;padding:16px 20px;text-align:center;position:sticky;top:0;z-index:10;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+header h1{margin:0;font-size:1.3rem}
+header p{margin:4px 0 0;font-size:.85rem;opacity:.9}
+.toolbar{display:flex;justify-content:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.toolbar button{background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.3);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.8rem}
+nav{display:flex;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:80px;z-index:9}
+nav button{flex:1;min-width:120px;padding:12px 8px;background:none;border:none;cursor:pointer;color:var(--muted);font-weight:500;border-bottom:3px solid transparent;font-size:.85rem}
+nav button.active{color:var(--primary);border-bottom-color:var(--primary)}
+main{padding:16px;max-width:1100px;margin:0 auto}
+.section{display:none}
+.section.active{display:block;animation:fade .3s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
+.card h2{margin:0 0 12px;font-size:1.05rem;color:var(--primary)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.stat{background:var(--card);border-left:4px solid var(--primary);padding:12px;border-radius:8px}
+.stat .label{font-size:.75rem;color:var(--muted);text-transform:uppercase}
+.stat .value{font-size:1.4rem;font-weight:700;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{padding:8px;text-align:left;border-bottom:1px solid var(--border)}
+th{background:var(--bg);font-weight:600}
+.badge{display:inline-block;padding:3px 8px;border-radius:12px;font-size:.7rem;font-weight:600}
+.badge.done{background:#d4f5e0;color:#1d7a3e}
+.badge.pending{background:#fce8c4;color:#9c6510}
+.badge.overdue{background:#fbd5d2;color:#a32820}
+body.dark .badge.done{background:#1d4a2e;color:#a8e6c0}
+body.dark .badge.pending{background:#4a3a1a;color:#f5d28a}
+body.dark .badge.overdue{background:#4a1f1c;color:#f5a8a2}
+input,select,textarea{padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text);font-size:.85rem;width:100%}
+.btn{background:var(--primary);color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:.85rem}
+.btn:hover{opacity:.9}
+.btn.sm{padding:4px 8px;font-size:.75rem}
+.btn.danger{background:var(--danger)}
+.progress{background:var(--border);border-radius:6px;height:10px;overflow:hidden;margin-top:6px}
+.progress-bar{background:var(--success);height:100%;transition:.3s}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row > *{flex:1;min-width:120px}
+.timeline{border-left:3px solid var(--primary);padding-left:14px;margin-left:8px}
+.timeline-item{margin-bottom:14px;position:relative}
+.timeline-item::before{content:'';position:absolute;left:-21px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--primary)}
+.timeline-item.done::before{background:var(--success)}
+.timeline-item.overdue::before{background:var(--danger)}
+@media print{
+  header,nav,.toolbar,.no-print{display:none!important}
+  .section{display:block!important;page-break-after:always}
+  body{background:#fff;color:#000}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍼 Dashboard Bayi <span id="babyName">[Nama Bayi]</span></h1>
+  <p id="babyAge">Umur: -</p>
+  <div class="toolbar no-print">
+    <button onclick="toggleDark()">🌙 Mode</button>
+    <button onclick="window.print()">🖨️ Print/PDF</button>
+    <button onclick="editProfile()">⚙️ Profil</button>
+    <button onclick="exportData()">⬇️ Backup</button>
+    <button onclick="importData()">⬆️ Restore</button>
+    <button onclick="resetVaksin()">🔄 Reset Vaksin</button>
+    <button onclick="manualSync()" id="syncBadge">☁️ Sync</button>
+  </div>
+</header>
+<nav>
+  <button class="tab active" data-tab="beranda">🏠 Beranda</button>
+  <button class="tab" data-tab="vaksin">💉 Vaksin</button>
+  <button class="tab" data-tab="growth">📈 Growth</button>
+  <button class="tab" data-tab="doctor">🏥 Dokter</button>
+  <button class="tab" data-tab="analytics">📊 Analytics</button>
+</nav>
+<main>
+<!-- BERANDA -->
+<section id="beranda" class="section active">
+  <div class="card">
+    <h2>👶 Profil Bayi</h2>
+    <div class="grid">
+      <div class="stat"><div class="label">Nama</div><div class="value" id="pName" style="font-size:1rem">-</div></div>
+      <div class="stat"><div class="label">Tanggal Lahir</div><div class="value" id="pDob" style="font-size:1rem">-</div></div>
+      <div class="stat"><div class="label">Umur</div><div class="value" id="pAge" style="font-size:1rem">-</div></div>
+      <div class="stat"><div class="label">Jenis Kelamin</div><div class="value" id="pSex" style="font-size:1rem">-</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>📊 Ringkasan</h2>
+    <div class="grid">
+      <div class="stat" style="border-color:var(--success)"><div class="label">Vaksin Selesai</div><div class="value" id="sDone">0/0</div><div class="progress"><div class="progress-bar" id="sBar" style="width:0%"></div></div></div>
+      <div class="stat" style="border-color:var(--warn)"><div class="label">Vaksin Berikutnya</div><div class="value" id="sNext" style="font-size:1rem">-</div></div>
+      <div class="stat" style="border-color:var(--primary)"><div class="label">Berat Terbaru</div><div class="value" id="sBB">- kg</div></div>
+      <div class="stat" style="border-color:var(--danger)"><div class="label">Kunjungan Dokter</div><div class="value" id="sVisit">0</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>⚡ Quick Action</h2>
+    <div class="row">
+      <button class="btn" onclick="goTab('vaksin')">💉 Update Vaksin</button>
+      <button class="btn" onclick="goTab('growth')">📈 Catat BB/PB</button>
+      <button class="btn" onclick="goTab('doctor')">🏥 Tambah Kunjungan</button>
+    </div>
+  </div>
+</section>
+<!-- VAKSIN -->
+<section id="vaksin" class="section">
+  <div class="card">
+    <h2>💉 Status Vaksin (IDAI)</h2>
+    <table>
+      <thead><tr><th>Vaksin</th><th>Usia Ideal</th><th>Tanggal</th><th>Status</th></tr></thead>
+      <tbody id="vaksinTable"></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>📅 Timeline Vaksin</h2>
+    <div class="timeline" id="vaksinTimeline"></div>
+  </div>
+  <div class="card">
+    <h2>🗂️ Riwayat Vaksin (Sudah Diberikan)</h2>
+    <table>
+      <thead><tr><th>Tanggal</th><th>Vaksin</th><th>Tempat</th><th>Catatan</th></tr></thead>
+      <tbody id="vaksinHistory"></tbody>
+    </table>
+  </div>
+</section>
+<!-- GROWTH -->
+<section id="growth" class="section">
+  <div class="card">
+    <h2>➕ Tambah Pengukuran</h2>
+    <div class="row">
+      <input type="date" id="gDate">
+      <input type="number" step="0.01" id="gBB" placeholder="Berat (kg)">
+      <input type="number" step="0.1" id="gPB" placeholder="Panjang (cm)">
+      <input type="number" step="0.1" id="gLK" placeholder="L. Kepala (cm)">
+      <button class="btn" onclick="addGrowth()">Simpan</button>
+    </div>
+  </div>
+  <div class="card"><h2>📈 Grafik Pertumbuhan</h2><div style="position:relative;height:280px"><canvas id="growthChart"></canvas></div></div>
+  <div class="card">
+    <h2>📋 Riwayat Pengukuran</h2>
+    <table><thead><tr><th>Tanggal</th><th>BB (kg)</th><th>PB (cm)</th><th>LK (cm)</th><th></th></tr></thead><tbody id="growthTable"></tbody></table>
+  </div>
+</section>
+<!-- DOCTOR -->
+<section id="doctor" class="section">
+  <div class="card">
+    <h2>➕ Tambah Kunjungan</h2>
+    <div class="row">
+      <input type="date" id="dDate">
+      <input type="text" id="dDoc" placeholder="Nama Dokter / RS">
+      <input type="text" id="dReason" placeholder="Tujuan / Keluhan">
+    </div>
+    <textarea id="dNote" placeholder="Catatan dokter, resep, hasil..." rows="2" style="margin-top:8px"></textarea>
+    <button class="btn" style="margin-top:8px" onclick="addDoctor()">Simpan Kunjungan</button>
+  </div>
+  <div class="card">
+    <h2>🏥 Riwayat Kunjungan</h2>
+    <table><thead><tr><th>Tanggal</th><th>Dokter/RS</th><th>Tujuan</th><th>Catatan</th><th></th></tr></thead><tbody id="doctorTable"></tbody></table>
+  </div>
+</section>
+<!-- ANALYTICS -->
+<section id="analytics" class="section">
+  <div class="card">
+    <h2>📊 Ringkasan Statistik</h2>
+    <div class="grid">
+      <div class="stat"><div class="label">Total Vaksin Selesai</div><div class="value" id="aVaksin">0</div></div>
+      <div class="stat"><div class="label">Total Pengukuran</div><div class="value" id="aGrowth">0</div></div>
+      <div class="stat"><div class="label">Total Kunjungan</div><div class="value" id="aVisit">0</div></div>
+      <div class="stat"><div class="label">Kenaikan BB</div><div class="value" id="aGain">-</div></div>
+    </div>
+  </div>
+  <div class="card"><h2>💉 Progress Vaksinasi</h2><canvas id="vaksinChart" height="100"></canvas></div>
+  <div class="card"><h2>📈 Tren Pertumbuhan</h2><div style="position:relative;height:280px"><canvas id="trendChart"></canvas></div></div>
+</section>
+</main>
+<script>
+/* ====== PATCH 1: GOOGLE SHEET SYNC CONFIG ====== */
+const SYNC_URL = 'https://script.google.com/macros/s/AKfycbwpXFcy0bDjxhvjFxcdamF8YZEOLY7qXII1IRRJMzUaHlj9XoE7PPKpYaLbSdt-eUXQZQ/exec'; // <-- GANTI dengan Web App URL dari Apps Script
+const SYNC_ENABLED = true;                    // false = offline-only mode
+const SYNC_AUTO_INTERVAL = 60000;             // auto-pull tiap 60 detik
+
+/* ============ UNIVERSAL DATE CLEANER ============ */
+function cleanDate(s){
+  if(!s) return '';
+  const str = String(s);
+  // Format ISO: 2026-05-31T17:00:00.000Z → 2026-05-31
+  if(str.includes('T')) return str.slice(0, 10);
+  // Format sudah YYYY-MM-DD
+  if(str.length >= 10 && str[4] === '-') return str.slice(0, 10);
+  return str;
+}
+
+/* ============ DATA MODEL ============ */
+const DEFAULT_VAKSIN = [
+  // === SAAT LAHIR ===
+  {id:'hb0',     name:'Hepatitis B (HB-0)',           ageDays:0,   tanggal:'',tempat:'',catatan:''},
+  {id:'polio0',  name:'Polio 0 (OPV)',                ageDays:0,   tanggal:'',tempat:'',catatan:''},
+  // === < 1 BULAN ===
+  {id:'bcg',     name:'BCG',                          ageDays:30,  tanggal:'',tempat:'',catatan:''},
+  // === 2 BULAN ===
+  {id:'combo1',  name:'Combo DTP 1 (DTP+Polio+HepB+Hib)', ageDays:60, tanggal:'',tempat:'',catatan:''},
+  {id:'pcv1',    name:'PCV 1',                        ageDays:60,  tanggal:'',tempat:'',catatan:''},
+  {id:'rota1',   name:'Rotavirus 1',                  ageDays:60,  tanggal:'',tempat:'',catatan:''},
+  // === 3 BULAN ===
+  {id:'combo2',  name:'Combo DTP 2 (DTP+Polio+HepB+Hib)', ageDays:90, tanggal:'',tempat:'',catatan:''},
+  // === 4 BULAN ===
+  {id:'combo3',  name:'Combo DTP 3 (DTP+Polio+HepB+Hib)', ageDays:120, tanggal:'',tempat:'',catatan:''},
+  {id:'pcv2',    name:'PCV 2',                        ageDays:120, tanggal:'',tempat:'',catatan:''},
+  {id:'rota2',   name:'Rotavirus 2',                  ageDays:120, tanggal:'',tempat:'',catatan:''},
+  // === 6 BULAN ===
+  {id:'pcv3',    name:'PCV 3',                        ageDays:180, tanggal:'',tempat:'',catatan:''},
+  {id:'rota3',   name:'Rotavirus 3',                  ageDays:180, tanggal:'',tempat:'',catatan:''},
+  {id:'flu1',    name:'Influenza 1',                  ageDays:180, tanggal:'',tempat:'',catatan:''},
+  {id:'hfmd1',   name:'HFMD (Flu Singapura) 1',       ageDays:180, tanggal:'',tempat:'',catatan:''},
+  // === 7 BULAN ===
+  {id:'flu2',    name:'Influenza 2',                  ageDays:210, tanggal:'',tempat:'',catatan:''},
+  {id:'hfmd2',   name:'HFMD (Flu Singapura) 2',       ageDays:210, tanggal:'',tempat:'',catatan:''},
+  // === 9 BULAN ===
+  {id:'mr1',     name:'MR / Campak 1',                ageDays:270, tanggal:'',tempat:'',catatan:''},
+  {id:'je1',     name:'Japanese Encephalitis (JE) 1', ageDays:270, tanggal:'',tempat:'',catatan:''},
+  // === 12 BULAN ===
+  {id:'pcv4',    name:'PCV 4 (Booster)',              ageDays:365, tanggal:'',tempat:'',catatan:''},
+  {id:'var1',    name:'Varicella 1',                  ageDays:365, tanggal:'',tempat:'',catatan:''},
+  {id:'hepA1',   name:'Hepatitis A 1',                ageDays:365, tanggal:'',tempat:'',catatan:''},
+  // === 14 BULAN ===
+  {id:'var2',    name:'Varicella 2',                  ageDays:425, tanggal:'',tempat:'',catatan:''},
+  // === 18 BULAN ===
+  {id:'combo4',  name:'Combo DTP 4 (Booster)',        ageDays:540, tanggal:'',tempat:'',catatan:''},
+  {id:'mmr1',    name:'MMR 1',                        ageDays:540, tanggal:'',tempat:'',catatan:''},
+  {id:'hepA2',   name:'Hepatitis A 2',                ageDays:540, tanggal:'',tempat:'',catatan:''},
+  // === 24 BULAN ===
+  {id:'je2',     name:'Japanese Encephalitis (JE) 2', ageDays:720, tanggal:'',tempat:'',catatan:''},
+  {id:'tifoid1', name:'Tifoid 1',                     ageDays:720, tanggal:'',tempat:'',catatan:''},
+  {id:'fluY2',   name:'Influenza Tahunan',            ageDays:720, tanggal:'',tempat:'',catatan:''}
+];
+const DB_KEY='babyDashboardV1';
+const db = loadDB();
+function loadDB(){
+  try{
+    const raw=localStorage.getItem(DB_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return {profile:{name:'',dob:'',sex:''}, vaksin:JSON.parse(JSON.stringify(DEFAULT_VAKSIN)), growth:[], doctor:[]};
+}
+function saveDB(){localStorage.setItem(DB_KEY,JSON.stringify(db))}
+
+/* ============ TAB ============ */
+document.querySelectorAll('nav .tab').forEach(b=>b.onclick=()=>goTab(b.dataset.tab));
+function goTab(id){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
+  document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===id));
+  if(id==='growth') renderGrowthChart();
+  if(id==='analytics') renderAnalytics();
+}
+
+/* ============ PROFIL ============ */
+function editProfile(){
+  const n=prompt('Nama bayi:',db.profile.name||'');
+  if(n===null) return;
+  const d=prompt('Tanggal lahir (YYYY-MM-DD):',db.profile.dob||'');
+  if(d===null) return;
+  const s=prompt('Jenis kelamin (L/P):',db.profile.sex||'');
+  if(s===null) return;
+  db.profile={name:n,dob:d,sex:s};saveDB();renderAll();
+}
+function ageInDays(){
+  if(!db.profile.dob) return null;
+  return Math.floor((new Date()-new Date(db.profile.dob))/86400000);
+}
+function ageLabel(){
+  const d=ageInDays();if(d===null) return '-';
+  if(d<30) return d+' hari';
+  if(d<365) return Math.floor(d/30)+' bulan '+(d%30)+' hari';
+  return Math.floor(d/365)+' tahun '+Math.floor((d%365)/30)+' bulan';
+}
+
+/* ============ RENDER VAKSIN ============ */
+function renderVaksin(){
+  const tbody=document.getElementById('vaksinTable');
+  const age=ageInDays();
+  db.vaksin.forEach(v => { if(v.tanggal) v.tanggal = cleanDate(v.tanggal); }); //
+  tbody.innerHTML=db.vaksin.map(v=>{
+    let badge='pending',label='Belum';
+    if(v.tanggal){badge='done';label='✅ '+v.tanggal}
+    else if(age!==null && age>v.ageDays+30){badge='overdue';label='⚠️ Terlambat'}
+    return `<tr>
+      <td>${v.name}</td>
+      <td>${formatAge(v.ageDays)}</td>
+      <td><input type="date" value="${v.tanggal}" onchange="setVaksin('${v.id}','tanggal',this.value)"></td>
+      <td><span class="badge ${badge}">${label}</span></td>
+    </tr>`;
+  }).join('');
+  // Timeline
+  const tl=document.getElementById('vaksinTimeline');
+  tl.innerHTML=db.vaksin.map(v=>{
+    let cls='';if(v.tanggal) cls='done';
+    else if(age!==null && age>v.ageDays+30) cls='overdue';
+    const eta = db.profile.dob ? new Date(new Date(db.profile.dob).getTime()+v.ageDays*86400000).toISOString().slice(0,10) : '-';
+    return `<div class="timeline-item ${cls}"><b>${v.name}</b><br><small>Jadwal: ${eta} ${v.tanggal?' • Diberikan: '+v.tanggal:''}</small></div>`;
+  }).join('');
+  // History
+  const hist=db.vaksin.filter(v=>v.tanggal).sort((a,b)=>b.tanggal.localeCompare(a.tanggal));
+  document.getElementById('vaksinHistory').innerHTML=hist.length
+    ? hist.map(v=>`<tr><td>${v.tanggal}</td><td>${v.name}</td><td><input value="${v.tempat||''}" onchange="setVaksin('${v.id}','tempat',this.value)"></td><td><input value="${v.catatan||''}" onchange="setVaksin('${v.id}','catatan',this.value)"></td></tr>`).join('')
+    : '<tr><td colspan="4" style="text-align:center;color:var(--muted)">Belum ada riwayat</td></tr>';
+}
+function setVaksin(id,field,val){
+  const v=db.vaksin.find(x=>x.id===id);if(!v) return;
+  v[field]=val;saveDB();renderAll();
+}
+function formatAge(d){if(d===0)return'Saat lahir';if(d<30)return d+' hari';if(d<365)return Math.round(d/30)+' bulan';return Math.round(d/365)+' tahun'}
+
+/* ============ GROWTH ============ */
+function addGrowth(){
+  const date=document.getElementById('gDate').value;
+  const bb=parseFloat(document.getElementById('gBB').value);
+  const pb=parseFloat(document.getElementById('gPB').value);
+  const lk=parseFloat(document.getElementById('gLK').value);
+  if(!date){alert('Tanggal wajib');return}
+  db.growth.push({date,bb:bb||null,pb:pb||null,lk:lk||null});
+  db.growth.sort((a,b)=>a.date.localeCompare(b.date));
+  saveDB();renderAll();
+  ['gDate','gBB','gPB','gLK'].forEach(i=>document.getElementById(i).value='');
+}
+function delGrowth(i){if(confirm('Hapus?')){db.growth.splice(i,1);saveDB();renderAll()}}
+function renderGrowth(){
+  // Normalisasi: bersihkan tanggal & pastikan angka
+  db.growth.forEach(g => {
+    g.date = cleanDate(g.date);
+    g.bb = g.bb === '' || g.bb == null ? null : parseFloat(g.bb);
+    g.pb = g.pb === '' || g.pb == null ? null : parseFloat(g.pb);
+    g.lk = g.lk === '' || g.lk == null ? null : parseFloat(g.lk);
+  });
+  document.getElementById('growthTable').innerHTML = db.growth.length
+    ? db.growth.map((g,i)=>`<tr><td>${g.date}</td><td>${g.bb??'-'}</td><td>${g.pb??'-'}</td><td>${g.lk??'-'}</td><td><button class="btn sm danger" onclick="delGrowth(${i})">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Belum ada data</td></tr>';
+  if(document.getElementById('growth').classList.contains('active')){
+    renderGrowthChart();
+  }
+}
+let growthChart;
+function renderGrowthChart(){
+  const ctx=document.getElementById('growthChart');
+  if(!ctx) return;
+  if(growthChart) { growthChart.destroy(); growthChart = null; }
+  // Filter data yang valid
+  const valid = db.growth.filter(g => g.date);
+  if(valid.length === 0) return;
+  growthChart=new Chart(ctx,{type:'line',data:{
+    labels: valid.map(g=>g.date),
+    datasets:[
+      {label:'BB (kg)',data:valid.map(g=>g.bb),borderColor:'#4a90e2',backgroundColor:'rgba(74,144,226,.1)',tension:.3,spanGaps:true},
+      {label:'PB (cm)',data:valid.map(g=>g.pb),borderColor:'#2ecc71',backgroundColor:'rgba(46,204,113,.1)',tension:.3,spanGaps:true},
+      {label:'LK (cm)',data:valid.map(g=>g.lk),borderColor:'#f39c12',backgroundColor:'rgba(243,156,18,.1)',tension:.3,spanGaps:true}
+    ]
+  },options:{
+    responsive:true,
+    maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom'}},
+    scales:{y:{beginAtZero:false}}
+  }});
+}
+
+/* ============ DOCTOR ============ */
+function addDoctor(){
+  const date=document.getElementById('dDate').value;
+  const doc=document.getElementById('dDoc').value;
+  const reason=document.getElementById('dReason').value;
+  const note=document.getElementById('dNote').value;
+  if(!date||!doc){alert('Tanggal & dokter wajib');return}
+  db.doctor.push({date,doc,reason,note});
+  db.doctor.sort((a,b)=>b.date.localeCompare(a.date));
+  saveDB();renderAll();
+  ['dDate','dDoc','dReason','dNote'].forEach(i=>document.getElementById(i).value='');
+}
+function delDoctor(i){if(confirm('Hapus?')){db.doctor.splice(i,1);saveDB();renderAll()}}
+function renderDoctor(){
+  db.doctor.forEach(d => { d.date = cleanDate(d.date); });
+  document.getElementById('doctorTable').innerHTML = db.doctor.length
+    ? db.doctor.map((d,i)=>`<tr><td>${d.date}</td><td>${d.doc}</td><td>${d.reason||'-'}</td><td>${d.note||'-'}</td><td><button class="btn sm danger" onclick="delDoctor(${i})">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Belum ada kunjungan</td></tr>';
+}
+
+/* ============ ANALYTICS ============ */
+let vChart,tChart;
+function renderAnalytics(){
+  const done=db.vaksin.filter(v=>v.tanggal).length;
+  document.getElementById('aVaksin').textContent=done+'/'+db.vaksin.length;
+  document.getElementById('aGrowth').textContent=db.growth.length;
+  document.getElementById('aVisit').textContent=db.doctor.length;
+  const bbs=db.growth.filter(g=>g.bb);
+  document.getElementById('aGain').textContent=bbs.length>=2?(bbs[bbs.length-1].bb-bbs[0].bb).toFixed(2)+' kg':'-';
+  const ctx1=document.getElementById('vaksinChart');
+  if(vChart) vChart.destroy();
+  vChart=new Chart(ctx1,{type:'doughnut',data:{labels:['Selesai','Belum'],datasets:[{data:[done,db.vaksin.length-done],backgroundColor:['#2ecc71','#e0e4ec']}]},options:{plugins:{legend:{position:'bottom'}}}});
+  const ctx2=document.getElementById('trendChart');
+  if(tChart) tChart.destroy();
+  tChart=new Chart(ctx2,{type:'line',data:{labels:db.growth.map(g=>g.date),datasets:[{label:'BB (kg)',data:db.growth.map(g=>g.bb),borderColor:'#4a90e2',fill:true,backgroundColor:'rgba(74,144,226,.1)',tension:.3}]},options:{plugins:{legend:{position:'bottom'}}}});
+}
+
+/* ============ BERANDA ============ */
+function renderBeranda(){
+  if(db.profile.dob) db.profile.dob = cleanDate(db.profile.dob);
+  document.getElementById('pName').textContent=db.profile.name||'-';
+  document.getElementById('pDob').textContent=db.profile.dob||'-';
+  document.getElementById('pAge').textContent=ageLabel();
+  document.getElementById('pSex').textContent=db.profile.sex||'-';
+  document.getElementById('babyName').textContent=db.profile.name||'[Nama Bayi]';
+  document.getElementById('babyAge').textContent='Umur: '+ageLabel();
+  const done=db.vaksin.filter(v=>v.tanggal).length;
+  document.getElementById('sDone').textContent=done+'/'+db.vaksin.length;
+  document.getElementById('sBar').style.width=(done/db.vaksin.length*100)+'%';
+  const next=db.vaksin.find(v=>!v.tanggal);
+  document.getElementById('sNext').textContent=next?next.name:'Lengkap ✅';
+  const lastBB=[...db.growth].reverse().find(g=>g.bb);
+  document.getElementById('sBB').textContent=lastBB?lastBB.bb+' kg':'-';
+  document.getElementById('sVisit').textContent=db.doctor.length;
+}
+
+/* ============ UTILS ============ */
+function toggleDark(){document.body.classList.toggle('dark');localStorage.setItem('darkMode',document.body.classList.contains('dark'))}
+if(localStorage.getItem('darkMode')==='true') document.body.classList.add('dark');
+function exportData(){
+  const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='backup-bayi-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+}
+function importData(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.json';
+  inp.onchange=e=>{const f=e.target.files[0];const r=new FileReader();
+    r.onload=ev=>{try{Object.assign(db,JSON.parse(ev.target.result));saveDB();renderAll();alert('Restore sukses')}catch(x){alert('File tidak valid')}};
+    r.readAsText(f)};
+  inp.click();
+}
+function resetVaksin(){
+  if(!confirm('Reset list vaksin ke IDAI terbaru?\n\nData tanggal vaksin yang sudah diinput akan tetap dipertahankan jika ID-nya sama.')) return;
+  const oldData = {};
+  db.vaksin.forEach(v=>{ if(v.tanggal) oldData[v.id] = {tanggal:v.tanggal, tempat:v.tempat, catatan:v.catatan}; });
+  db.vaksin = JSON.parse(JSON.stringify(DEFAULT_VAKSIN));
+  db.vaksin.forEach(v=>{ if(oldData[v.id]) Object.assign(v, oldData[v.id]); });
+  saveDB(); renderAll();
+  alert('✅ List vaksin sudah update ke IDAI terbaru!\nData HB-0, Polio 0, BCG (jika sudah diinput) tetap tersimpan.');
+}
+
+/* ====== PATCH 2: GOOGLE SHEET SYNC ====== */
+let syncStatus = 'idle';
+let lastSync = null;
+
+async function syncPull(){
+  if(!SYNC_ENABLED || !SYNC_URL.startsWith('http')) return;
+  setSyncStatus('syncing');
+  try{
+    const r = await fetch(SYNC_URL + '?action=load', {method:'GET'});
+    const data = await r.json();
+    if(data.error) throw new Error(data.error);
+    if(data.profile && data.profile.name) db.profile = data.profile;
+    if(Array.isArray(data.vaksin) && data.vaksin.length){
+      const incoming = {};
+      data.vaksin.forEach(v => incoming[v.id] = v);
+      db.vaksin.forEach(v => { if(incoming[v.id]) Object.assign(v, incoming[v.id]); });
+    }
+    if(Array.isArray(data.growth)) db.growth = data.growth;
+    if(Array.isArray(data.doctor)) db.doctor = data.doctor;
+    _saveDB_raw();
+    renderAll();
+    lastSync = new Date();
+    setSyncStatus('success');
+  }catch(e){
+    console.error('Sync pull error:', e);
+    setSyncStatus('error');
+  }
+}
+
+async function syncPush(){
+  if(!SYNC_ENABLED || !SYNC_URL.startsWith('http')) return;
+  setSyncStatus('syncing');
+  try{
+    const r = await fetch(SYNC_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify({
+        profile: db.profile,
+        vaksin: db.vaksin,
+        growth: db.growth,
+        doctor: db.doctor
+      })
+    });
+    const result = await r.json();
+    if(result.error) throw new Error(result.error);
+    lastSync = new Date();
+    setSyncStatus('success');
+  }catch(e){
+    console.error('Sync push error:', e);
+    setSyncStatus('error');
+  }
+}
+
+function setSyncStatus(s){
+  syncStatus = s;
+  const el = document.getElementById('syncBadge');
+  if(!el) return;
+  const map = {
+    idle:    {t:'☁️ Sync',       c:'rgba(255,255,255,.2)'},
+    syncing: {t:'🔄 Syncing...', c:'rgba(255,193,7,.5)'},
+    success: {t:'✅ Synced',     c:'rgba(46,204,113,.5)'},
+    error:   {t:'⚠️ Offline',    c:'rgba(231,76,60,.5)'}
+  };
+  el.textContent = map[s].t;
+  el.style.background = map[s].c;
+}
+
+let pushTimer;
+function schedulePush(){
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(syncPush, 2000);
+}
+
+// Wrap saveDB supaya auto-push setelah save
+const _saveDB_raw = saveDB;
+saveDB = function(){
+  _saveDB_raw();
+  schedulePush();
+};
+
+async function manualSync(){
+  await syncPull();
+  await syncPush();
+  alert('✅ Sync manual selesai!\nLast: ' + (lastSync ? lastSync.toLocaleTimeString() : '-'));
+}
+
+/* ====== INIT ====== */
+function renderAll(){renderBeranda();renderVaksin();renderGrowth();renderDoctor()}
+renderAll();
+
+/* ====== PATCH 3: Auto-pull saat load + interval + beforeunload ====== */
+syncPull().then(() => {
+  if(!db.profile.name) setTimeout(editProfile, 500);
+});
+setInterval(syncPull, SYNC_AUTO_INTERVAL);
+/* ====== PWA: Register Service Worker ====== */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js')
+      .then(reg => console.log('✅ PWA: SW registered, scope:', reg.scope))
+      .catch(err => console.warn('❌ PWA: SW failed:', err));
+  });
+}
+window.addEventListener('beforeunload', () => {
+  if(navigator.sendBeacon && SYNC_URL.startsWith('http')){
+    navigator.sendBeacon(SYNC_URL, JSON.stringify({
+      profile: db.profile, vaksin: db.vaksin, growth: db.growth, doctor: db.doctor
+    }));
+  }
+});
+</script>
+</body>
+</html>
